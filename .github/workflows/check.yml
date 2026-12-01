@@ -1,0 +1,45 @@
+name: Check UID Facebook
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"        # 15 phút / lần
+  workflow_dispatch:               # nút "Run workflow" để chạy tay + nhận báo cáo tổng
+    inputs:
+      summary:
+        description: "Gửi báo cáo tổng về Telegram"
+        type: boolean
+        default: true
+
+concurrency:
+  group: check-uid
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lấy trạng thái lần trước
+        uses: actions/cache/restore@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
+          restore-keys: state-
+
+      - name: Check UID
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CHAT_ID: ${{ secrets.CHAT_ID }}
+          UIDS: ${{ vars.UIDS || secrets.UIDS }}
+          FB_TOKEN: ${{ secrets.FB_TOKEN }}
+          SUMMARY: ${{ github.event_name == 'workflow_dispatch' && inputs.summary }}
+        run: python3 check.py
+
+      - name: Lưu trạng thái
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: state.json
+          key: state-${{ github.run_id }}
