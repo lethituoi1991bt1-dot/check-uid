@@ -61,15 +61,14 @@ def check_once(uid: str) -> str:
         js = http_json(f"https://graph.facebook.com/{uid}/picture?" + urllib.parse.urlencode(params))
     except Exception:               # không in UID ra log vì repo public ai cũng xem được log
         return UNKNOWN
+    # Nick còn: Facebook trả "data" (không có token thì ảnh luôn là ảnh mặc định, nên không xét is_silhouette).
+    # Nick die/không tồn tại: lỗi code 100 ("does not exist").
     if "error" in js:
         err = js["error"]
-        if err.get("code") in (4, 17, 32, 613) or "limit" in str(err.get("message", "")).lower():
-            return UNKNOWN                        # bị giới hạn -> bỏ qua lượt này
-        return DIE
-    data = js.get("data", {})
-    if data.get("is_silhouette") is True:
-        return DIE
-    return LIVE if data.get("url") else UNKNOWN
+        if err.get("code") == 100 or "does not exist" in str(err.get("message", "")).lower():
+            return DIE
+        return UNKNOWN                            # lỗi khác (giới hạn, token...) -> bỏ qua lượt này
+    return LIVE if js.get("data") else UNKNOWN
 
 
 def check_uid(uid: str) -> tuple[str, str]:
